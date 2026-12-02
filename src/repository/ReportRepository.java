@@ -7,6 +7,7 @@ import model.ReportDraft.District;
 import model.ReportDraft.Size;
 import model.ReportDraft.Species;
 import model.ReportKind;
+import model.ReportPhoto;
 import model.ReportStatus;
 
 import java.sql.Connection;
@@ -22,9 +23,13 @@ import java.util.Optional;
 
 public final class ReportRepository {
     public List<Report> list(Connection connection) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet rows = statement.executeQuery("SELECT * FROM reports ORDER BY event_date DESC, id DESC")) {
-            return readList(rows);
+        String sql = """
+                SELECT reports.*, report_photos.image FROM reports
+                LEFT JOIN report_photos ON report_photos.report_id = reports.id
+                ORDER BY reports.event_date DESC, reports.id DESC
+                """;
+        try (Statement statement = connection.createStatement(); ResultSet rows = statement.executeQuery(sql)) {
+            return readList(rows, true);
         }
     }
 
@@ -32,7 +37,7 @@ public final class ReportRepository {
         try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM reports WHERE id = ?")) {
             statement.setLong(1, id);
             try (ResultSet rows = statement.executeQuery()) {
-                return rows.next() ? Optional.of(read(rows)) : Optional.empty();
+                return rows.next() ? Optional.of(read(rows, false)) : Optional.empty();
             }
         }
     }
@@ -43,18 +48,37 @@ public final class ReportRepository {
             statement.setString(1, kind.name());
             statement.setString(2, species.name());
             try (ResultSet rows = statement.executeQuery()) {
-                return readList(rows);
+                return readList(rows, false);
             }
         }
     }
 
-    public void insert(Connection connection, ReportDraft draft) throws SQLException {
+    public long insert(Connection connection, ReportDraft draft) throws SQLException {
         String sql = """
                 INSERT INTO reports (kind, species, size, color, district, event_date, description, contact)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
                 """;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             setDraft(statement, draft);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new SQLException("Не получен номер нового объявления.");
+                }
+                return result.getLong(1);
+            }
+        }
+    }
+
+    public void savePhoto(Connection connection, long reportId, ReportPhoto photo) throws SQLException {
+        String sql = photo == null ? "DELETE FROM report_photos WHERE report_id = ?" : """
+                INSERT INTO report_photos (report_id, image) VALUES (?, ?)
+                ON CONFLICT (report_id) DO UPDATE SET image = excluded.image
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, reportId);
+            if (photo != null) {
+                statement.setBytes(2, photo.jpeg());
+            }
             statement.executeUpdate();
         }
     }
@@ -91,19 +115,21 @@ public final class ReportRepository {
         statement.setString(8, draft.contact());
     }
 
-    private static List<Report> readList(ResultSet rows) throws SQLException {
+    private static List<Report> readList(ResultSet rows, boolean includePhoto) throws SQLException {
         List<Report> reports = new ArrayList<>();
         while (rows.next()) {
-            reports.add(read(rows));
+            reports.add(read(rows, includePhoto));
         }
         return reports;
     }
 
-    private static Report read(ResultSet row) throws SQLException {
+    private static Report read(ResultSet row, boolean includePhoto) throws SQLException {
+        byte[] jpeg = includePhoto ? row.getBytes("image") : null;
         ReportDraft draft = new ReportDraft(ReportKind.valueOf(row.getString("kind")),
                 Species.valueOf(row.getString("species")), Size.valueOf(row.getString("size")),
                 Color.valueOf(row.getString("color")), District.valueOf(row.getString("district")),
-                LocalDate.parse(row.getString("event_date")), row.getString("description"), row.getString("contact"));
+                LocalDate.parse(row.getString("event_date")), row.getString("description"), row.getString("contact"),
+                jpeg == null ? null : new ReportPhoto(jpeg));
         return new Report(row.getLong("id"), draft, ReportStatus.valueOf(row.getString("status")),
                 Instant.parse(row.getString("created_at")));
     }

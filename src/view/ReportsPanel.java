@@ -45,13 +45,14 @@ public final class ReportsPanel extends JPanel {
     ReportsPanel() {
         super(new BorderLayout(0, 12));
         setOpaque(false);
-        String[] columns = {"№", "Вид", "Окрас", "Район", "Дата происшествия", "Статус"};
+        String[] columns = {"Фото", "№", "Вид", "Окрас", "Район", "Дата происшествия", "Статус"};
         lost = new RecordList<>(columns, ReportsPanel::cell, this::openSelected);
         found = new RecordList<>(columns, ReportsPanel::cell, this::openSelected);
-        lost.setColumnWidths(52, 104, 112, 128, 160, 108);
-        found.setColumnWidths(52, 104, 112, 128, 160, 108);
-        lost.styleStatusColumn(5);
-        found.styleStatusColumn(5);
+        for (RecordList<Report> list : List.of(lost, found)) {
+            list.setColumnWidths(59, 40, 86, 102, 112, 160, 105);
+            list.stylePhotoColumn(0, true);
+            list.styleStatusColumn(6);
+        }
         lost.onSelection(event -> updateActions());
         found.onSelection(event -> updateActions());
         tabs.addTab("Потерялись", lost);
@@ -167,11 +168,12 @@ public final class ReportsPanel extends JPanel {
 
     private static Object cell(Report report, int column) {
         return switch (column) {
-            case 0 -> report.id();
-            case 1 -> report.details().species();
-            case 2 -> report.details().color();
-            case 3 -> report.details().district();
-            case 4 -> DATE.format(report.details().eventDate());
+            case 0 -> new RecordList.PhotoCell(report.details().photo(), "");
+            case 1 -> report.id();
+            case 2 -> report.details().species();
+            case 3 -> report.details().color();
+            case 4 -> report.details().district();
+            case 5 -> DATE.format(report.details().eventDate());
             default -> report.status();
         };
     }

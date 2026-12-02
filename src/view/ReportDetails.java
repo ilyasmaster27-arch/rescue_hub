@@ -50,6 +50,10 @@ public final class ReportDetails {
         stack.setLayout(new BoxLayout(stack, BoxLayout.Y_AXIS));
         add(stack, Theme.heading(draft.kind() + " · №" + report.id(), "h2"), 8);
         add(stack, Theme.muted(report.status().toString()), 14);
+        var photo = PhotoIcons.preview(draft.photo(), 300, 176);
+        if (photo != null) {
+            add(stack, new JLabel(photo), 14);
+        }
         JPanel fields = Theme.panel(new GridLayout(0, 2, 8, 7));
         field(fields, "Вид", draft.species());
         field(fields, "Размер", draft.size());

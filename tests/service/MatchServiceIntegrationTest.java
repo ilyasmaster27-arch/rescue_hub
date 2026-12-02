@@ -18,11 +18,14 @@ import repository.ReportRepository;
 import repository.SQLiteConnection;
 
 import java.nio.file.Path;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -218,6 +221,43 @@ class MatchServiceIntegrationTest {
         for (int id = 2; id <= 6; id++) {
             assertTrue(matches.search(id).stream().anyMatch(match -> match.score() >= MatchScorer.MINIMUM_SCORE));
         }
+    }
+
+    @Test
+    void addsPhotoStorageToExistingDatabaseAndPersistsReplacementAndRemoval() throws Exception {
+        var original = draft(ReportKind.LOST, District.CENTRAL, Color.GRAY, Size.MEDIUM);
+        reports.create(original);
+        try (var connection = database.open(); var statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE report_photos");
+        }
+
+        reports.initialize(false);
+        var existing = matches.snapshot().reports().get(0);
+        assertEquals(original, existing.details());
+
+        Path file = temporaryDirectory.resolve("photo.png");
+        var image = new BufferedImage(1200, 600, BufferedImage.TYPE_INT_RGB);
+        ImageIO.write(image, "PNG", file.toFile());
+        var photo = ReportImages.read(file);
+        var fullImage = ReportImages.preview(photo, 2000, 2000);
+        assertEquals(720, fullImage.getWidth());
+        assertEquals(360, fullImage.getHeight());
+
+        var withPhoto = new ReportDraft(original.kind(), original.species(), original.size(), original.color(),
+                original.district(), original.eventDate(), original.description(), original.contact(), photo);
+        reports.create(withPhoto);
+        image.setRGB(0, 0, 0xffffff);
+        ImageIO.write(image, "PNG", file.toFile());
+        var replacement = ReportImages.read(file);
+        reports.edit(1, new ReportDraft(original.kind(), original.species(), original.size(), original.color(),
+                original.district(), original.eventDate(), original.description(), original.contact(), replacement));
+        var reopened = new MatchService(new SQLiteConnection(temporaryDirectory.resolve("test.db")),
+                new ReportRepository(), new MatchRepository(), new MatchScorer());
+        var saved = reopened.snapshot().reports();
+        assertArrayEquals(photo.jpeg(), saved.get(0).details().photo().jpeg());
+        assertArrayEquals(replacement.jpeg(), saved.get(1).details().photo().jpeg());
+        reports.edit(1, original);
+        assertNull(reopened.snapshot().reports().get(1).details().photo());
     }
 
     @Test

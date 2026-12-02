@@ -38,6 +38,8 @@ public final class MatchesPanel extends JPanel {
         String[] columns = {ReportKind.LOST.toString(), ReportKind.FOUND.toString(),
                 "Совпадение", history ? "Подтверждено" : "Добавлено"};
         records = new RecordList<>(columns, this::cell, this::openSelected);
+        records.stylePhotoColumn(0, false);
+        records.stylePhotoColumn(1, false);
         records.onSelection(event -> updateActions());
         compare = Theme.button(history ? "Открыть пару" : "Сравнить объявления");
         compare.addActionListener(event -> openSelected());
@@ -102,15 +104,16 @@ public final class MatchesPanel extends JPanel {
 
     private Object cell(Match match, int column) {
         return switch (column) {
-            case 0 -> label(match.lostId());
-            case 1 -> label(match.foundId());
+            case 0 -> reportCell(match.lostId());
+            case 1 -> reportCell(match.foundId());
             case 2 -> match.score() + " %";
             default -> TIMESTAMP.format(history ? match.decidedAt() : match.createdAt());
         };
     }
 
-    private String label(long id) {
-        return "№" + id + " · " + reports.get(id).details().species();
+    private RecordList.PhotoCell reportCell(long id) {
+        var draft = reports.get(id).details();
+        return new RecordList.PhotoCell(draft.photo(), "№" + id + " · " + draft.species());
     }
 
     private void updateActions() {

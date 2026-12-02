@@ -3,7 +3,12 @@ package model;
 import java.time.LocalDate;
 
 public record ReportDraft(ReportKind kind, Species species, Size size, Color color,
-                          District district, LocalDate eventDate, String description, String contact) {
+                          District district, LocalDate eventDate, String description, String contact, ReportPhoto photo) {
+    public ReportDraft(ReportKind kind, Species species, Size size, Color color, District district,
+                       LocalDate eventDate, String description, String contact) {
+        this(kind, species, size, color, district, eventDate, description, contact, null);
+    }
+
     public enum Species {
         DOG("Собака"), CAT("Кошка"), OTHER("Другое");
 

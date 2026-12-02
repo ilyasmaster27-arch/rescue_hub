@@ -1,6 +1,7 @@
 package view;
 
 import com.formdev.flatlaf.util.UIScale;
+import model.ReportPhoto;
 import model.ReportStatus;
 
 import javax.swing.AbstractAction;
@@ -29,6 +30,8 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 
 final class RecordList<T> extends JPanel {
+    record PhotoCell(ReportPhoto photo, String label) {}
+
     private final CardLayout cards = new CardLayout();
     private final JTable table;
     private final JLabel empty = Theme.muted("");
@@ -105,6 +108,20 @@ final class RecordList<T> extends JPanel {
             cell.setFont(table.getFont().deriveFont(Font.BOLD));
             cell.setForeground(value == ReportStatus.ARCHIVED ? Theme.MUTED : Theme.ACCENT);
             return cell;
+        });
+    }
+
+    void stylePhotoColumn(int index, boolean centered) {
+        var renderer = new DefaultTableCellRenderer();
+        renderer.setHorizontalAlignment(centered ? SwingConstants.CENTER : SwingConstants.LEADING);
+        renderer.setIconTextGap(8);
+        table.getColumnModel().getColumn(index).setCellRenderer((source, value, selected, focused, row, column) -> {
+            PhotoCell photoCell = (PhotoCell) value;
+            var icon = PhotoIcons.thumbnail(photoCell.photo());
+            String text = centered && icon == null ? "—" : photoCell.label();
+            renderer.getTableCellRendererComponent(source, text, selected, focused, row, column);
+            renderer.setIcon(icon);
+            return renderer;
         });
     }
 

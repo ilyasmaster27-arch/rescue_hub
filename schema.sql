@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS reports (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+CREATE TABLE IF NOT EXISTS report_photos (
+    report_id INTEGER PRIMARY KEY REFERENCES reports(id) ON DELETE CASCADE,
+    image BLOB NOT NULL CHECK (typeof(image) = 'blob' AND length(image) > 0)
+);
+
 CREATE TABLE IF NOT EXISTS matches (
     id INTEGER PRIMARY KEY,
     lost_id INTEGER NOT NULL REFERENCES reports(id),

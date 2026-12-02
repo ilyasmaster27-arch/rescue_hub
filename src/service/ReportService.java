@@ -7,7 +7,6 @@ import repository.ReportRepository;
 import repository.SQLiteConnection;
 
 import java.io.IOException;
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -42,17 +41,22 @@ public final class ReportService {
         }
     }
 
-    public void create(ReportDraft draft) throws SQLException {
+    public void create(ReportDraft draft) throws SQLException, IOException {
         ReportDraft validated = validate(draft);
-        try (Connection connection = database.open()) {
-            reports.insert(connection, validated);
-        }
+        Transactions.run(database, connection -> {
+            long id = reports.insert(connection, validated);
+            if (validated.photo() != null) {
+                reports.savePhoto(connection, id, validated.photo());
+            }
+            return null;
+        });
     }
 
     public void edit(long reportId, ReportDraft draft) throws SQLException, IOException {
         ReportDraft validated = validate(draft);
         Transactions.run(database, connection -> {
             requireOpen(reports.updateOpen(connection, reportId, validated));
+            reports.savePhoto(connection, reportId, validated.photo());
             matchService.refreshPending(connection, reportId);
             return null;
         });
@@ -86,7 +90,7 @@ public final class ReportService {
         String description = validateText(draft.description(), 10, 500, "Описание");
         String contact = validateText(draft.contact(), 3, 80, "Контакт");
         return new ReportDraft(draft.kind(), draft.species(), draft.size(), draft.color(),
-                draft.district(), draft.eventDate(), description, contact);
+                draft.district(), draft.eventDate(), description, contact, draft.photo());
     }
 
     private static String validateText(String text, int min, int max, String label) {
